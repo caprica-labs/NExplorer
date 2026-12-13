@@ -23,6 +23,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,19 +50,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.exifinterface.media.ExifInterface
 import nexplorer.ui.ToolScreen
+import nexplorer.ui.home.DeleteDialog
 import nexplorer.ui.home.shareFiles
+import nexplorer.files.Entry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.max
 
 @Composable
-fun ImageViewer(images: List<File>, start: Int, onClose: () -> Unit) {
+fun ImageViewer(
+    images: List<File>,
+    start: Int,
+    binOn: Boolean,
+    onClose: () -> Unit,
+    onDelete: (File, (File) -> Unit) -> Unit,
+) {
     BackHandler(onBack = onClose)
     val ctx = LocalContext.current
-    val pager = rememberPagerState(initialPage = start.coerceIn(0, (images.size - 1).coerceAtLeast(0))) { images.size }
+    var items by remember(images) { mutableStateOf(images) }
+    val pager = rememberPagerState(initialPage = start.coerceIn(0, (items.size - 1).coerceAtLeast(0))) { items.size }
     var zoomed by remember { mutableStateOf(false) }
     var bars by remember { mutableStateOf(true) }
+    var askDelete by remember { mutableStateOf(false) }
     LaunchedEffect(pager.currentPage) { zoomed = false }
 
     ToolScreen(background = Color.Black) {
@@ -69,27 +80,44 @@ fun ImageViewer(images: List<File>, start: Int, onClose: () -> Unit) {
             state = pager,
             userScrollEnabled = !zoomed,
             beyondViewportPageCount = 1,
-            key = { images[it].path },
+            key = { items[it].path },
             modifier = Modifier.fillMaxSize(),
         ) { i ->
             ZoomableImage(
-                images[i],
+                items[i],
                 onZoomed = { if (pager.currentPage == i) zoomed = it },
                 onTap = { bars = !bars },
             )
         }
-        if (bars && images.isNotEmpty()) {
-            val f = images[pager.currentPage]
+        if (bars && items.isNotEmpty()) {
+            val f = items[pager.currentPage.coerceIn(0, items.size - 1)]
             Row(
                 Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = Color.White) }
                 Text(f.name, color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text("${pager.currentPage + 1} / ${images.size}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                Text("${pager.currentPage.coerceIn(0, items.size - 1) + 1} / ${items.size}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
                 IconButton(onClick = { shareFiles(ctx, listOf(f)) }) { Icon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White) }
+                IconButton(onClick = { askDelete = true }) { Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.White) }
             }
         }
+    }
+
+    if (askDelete && items.isNotEmpty()) {
+        val f = items[pager.currentPage.coerceIn(0, items.size - 1)]
+        DeleteDialog(
+            entries = listOf(Entry(f, isDir = false, readableCount = 0)),
+            toBin = binOn,
+            onConfirm = {
+                askDelete = false
+                onDelete(f) { deleted ->
+                    items = items.filterNot { it.path == deleted.path }
+                    if (items.isEmpty()) onClose()
+                }
+            },
+            onDismiss = { askDelete = false },
+        )
     }
 }
 

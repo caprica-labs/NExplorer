@@ -104,6 +104,15 @@ class DownloadNamesTest {
     }
 
     @Test
+    fun rangeResponseMustMatchRequestedSegment() {
+        assertTrue(DownloadPlan.rangeMatches("bytes 100-199/2000", 100, 199))
+        assertFalse(DownloadPlan.rangeMatches("bytes 0-199/2000", 100, 199))
+        assertFalse(DownloadPlan.rangeMatches("bytes 100-500/2000", 100, 199))
+        assertFalse(DownloadPlan.rangeMatches("bytes */2000", 100, 199))
+        assertFalse(DownloadPlan.rangeMatches(null, 100, 199))
+    }
+
+    @Test
     fun scheduleTimes() {
         val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
         cal.clear()
