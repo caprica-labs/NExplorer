@@ -309,6 +309,11 @@ object Downloads {
     private suspend fun fetchOnce(d: Download, p: Part, ua: String, opened: HttpURLConnection?) {
         val c = opened ?: openPatiently(d, ua, "bytes=${p.pos}-${if (p.end >= 0) p.end.toString() else ""}", d.validator.takeIf { p.pos > p.start }).first
         try {
+            if (opened == null && d.parts.size > 1) {
+                if (c.responseCode != 206 ||
+                    !DownloadPlan.rangeMatches(c.getHeaderField("Content-Range"), p.pos, p.end)
+                ) throw Restart()
+            }
             if (opened == null && c.responseCode == 200 && p.pos > 0) {
                 if (d.parts.size > 1) throw Restart()
                 p.pos = p.start
@@ -397,6 +402,10 @@ object Downloads {
                     if (url.protocol == "https" && next.protocol == "http") throw Permanent("the link redirected to an unencrypted address")
                     if (++hops > MAX_REDIRECTS) throw Permanent("too many redirects")
                     url = next
+                }
+                416, 412 -> {
+                    conn.disconnect()
+                    throw Restart()
                 }
                 in 200..299 -> return conn to url
                 408, 429, in 500..599 -> {

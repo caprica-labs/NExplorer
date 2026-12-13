@@ -462,7 +462,26 @@ private fun App(
             onClose = { archive = null },
         )
     }
-    viewing?.let { (pictures, at) -> ImageViewer(pictures, at, onClose = { viewing = null; homeRefresh++ }) }
+    viewing?.let { (pictures, at) ->
+        ImageViewer(
+            pictures,
+            at,
+            binOn,
+            onClose = { viewing = null; homeRefresh++ },
+            onDelete = { f, onDeletedLocally ->
+                FileJobs.delete(
+                    ctx,
+                    listOf(f),
+                    binOn,
+                    volumes.map { it.root },
+                    onDeleted = { gone ->
+                        onDeleted(gone)
+                        onDeletedLocally(gone)
+                    },
+                )
+            },
+        )
+    }
     textFile?.let { f -> TextEditorScreen(f, onClose = { textFile = null; homeRefresh++ }) }
     notepadOrReader?.let { f ->
         NotepadOrReaderDialog(

@@ -66,6 +66,14 @@ object DownloadNames {
 }
 
 object DownloadPlan {
+    fun rangeMatches(header: String?, position: Long, end: Long): Boolean {
+        if (header == null) return false
+        val range = Regex("""bytes\s+(\d+)-(\d+)/(?:\d+|\*)""", RegexOption.IGNORE_CASE).matchEntire(header.trim()) ?: return false
+        val start = range.groupValues[1].toLongOrNull() ?: return false
+        val returnedEnd = range.groupValues[2].toLongOrNull() ?: return false
+        return start == position && (end < 0 || returnedEnd <= end)
+    }
+
     fun segments(total: Long, threads: Int, minSize: Long): List<LongRange> {
         if (total <= 0) return emptyList()
         val n = threads.coerceAtLeast(1).toLong().coerceAtMost((total / minSize.coerceAtLeast(1)).coerceAtLeast(1))
